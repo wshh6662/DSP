@@ -32,7 +32,7 @@
 #endif
 // 相机位于光电上方：默认在确认入瓶的同一1 ms中断触发；现场可用Watch标定偏移。
 #define CAMERA_TRIGGER_DISTANCE_COUNTS      0U
-#define CAMERA_TRIGGER_PULSE_TICKS           5U
+#define CAMERA_TRIGGER_PULSE_TICKS           10U
 #define CAMERA_TRIGGER_MAX_PENDING           8U
 
 extern volatile uint32_t g_camera_trigger_count;          // 已到达拍照位置的瓶子数量

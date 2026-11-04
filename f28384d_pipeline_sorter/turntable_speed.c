@@ -44,6 +44,15 @@ volatile int32_t  g_turntable_speed_rpm_x100 = 0;          // 带方向转速，
 volatile float    g_turntable_speed_rpm = 0.0f;            // 便于 CCS Watch 观察的浮点 rpm 值
 volatile uint32_t g_turntable_speed_update_count = 0U;     // 已完成的 50 ms 测速计算次数
 volatile uint32_t g_turntable_timer_interrupt_count = 0U;  // Timer0 中断累计次数，1 ms 加一
+volatile int32_t  g_turntable_revolution_count = 0;
+volatile int64_t  g_turntable_total_counts = 0;
+volatile int64_t  g_turntable_last_photo_total_counts = 0;
+volatile uint32_t g_turntable_photo_interval_ms = 0U;
+volatile int64_t  g_turntable_photo_interval_counts = 0;
+
+static uint32_t turntable_previous_1ms_position = 0U;
+static uint32_t turntable_last_photo_tick = 0U;
+static uint16_t turntable_has_photo_event = 0U;
 
 // 当前 50 ms 窗口内已经完成的 10 ms 采样次数。
 static uint16_t turntable_window_sample_count = 0U;
@@ -125,13 +134,35 @@ static void turntable_speed_sample_position(uint32_t current_position)
 TURNTABLE_SPEED_ISR void turntable_speed_timer_isr(void)
 {
     uint32_t position = EQEP_getPosition(myEQEP3_BASE);
+    int32_t raw_delta = (int32_t)position - (int32_t)turntable_previous_1ms_position;
 
     g_turntable_timer_interrupt_count++;
+    if (raw_delta < -TURNTABLE_SPEED_COUNTS_ROLLOVER_HALF)
+    {
+        g_turntable_revolution_count++;
+    }
+    else if (raw_delta > TURNTABLE_SPEED_COUNTS_ROLLOVER_HALF)
+    {
+        g_turntable_revolution_count--;
+    }
+    g_turntable_total_counts +=
+        turntable_speed_wrap_delta(position, turntable_previous_1ms_position);
+    turntable_previous_1ms_position = position;
 
     // 光电入瓶沿在同一次中断内锁存编码器位置，避免主循环延迟。
     camera_trigger_tick_1ms();
     if (photoelectric_sensor_update() != 0U)
     {
+        if (turntable_has_photo_event != 0U)
+        {
+            g_turntable_photo_interval_ms =
+                g_turntable_timer_interrupt_count - turntable_last_photo_tick;
+            g_turntable_photo_interval_counts =
+                g_turntable_total_counts - g_turntable_last_photo_total_counts;
+        }
+        g_turntable_last_photo_total_counts = g_turntable_total_counts;
+        turntable_last_photo_tick = g_turntable_timer_interrupt_count;
+        turntable_has_photo_event = 1U;
         camera_trigger_on_bottle(position, g_turntable_speed_rpm_x100);
     }
     camera_trigger_update_position(position);
@@ -163,6 +194,14 @@ void turntable_speed_init(void)
     g_turntable_speed_rpm = 0.0f;
     g_turntable_speed_update_count = 0U;
     g_turntable_timer_interrupt_count = 0U;
+    g_turntable_revolution_count = 0;
+    g_turntable_total_counts = 0;
+    g_turntable_last_photo_total_counts = 0;
+    g_turntable_photo_interval_ms = 0U;
+    g_turntable_photo_interval_counts = 0;
+    turntable_previous_1ms_position = g_turntable_encoder_position;
+    turntable_last_photo_tick = 0U;
+    turntable_has_photo_event = 0U;
     turntable_window_sample_count = 0U;
     turntable_encoder_sample_divider = 0U;
 
@@ -186,12 +225,13 @@ void turntable_speed_init(void)
 int32_t turntable_speed_get_rpm_x100(void)
 {
     int32_t snapshot;
-    bool interrupts_were_enabled;
+    bool interrupts_were_disabled;
 
     // 极短临界区：复制完 32 位转速立刻恢复中断，避免 ISR 更新时读到半新半旧的值。
-    interrupts_were_enabled = Interrupt_disableGlobal();
+    interrupts_were_disabled = Interrupt_disableGlobal();
     snapshot = g_turntable_speed_rpm_x100;
-    if (interrupts_were_enabled == false)
+    // 返回值为原先的中断屏蔽状态，只恢复本次关闭的中断。
+    if (interrupts_were_disabled == false)
     {
         (void)Interrupt_enableGlobal();
     }
@@ -228,6 +268,14 @@ void turntable_speed_reset_encoder3(void)
     g_turntable_speed_count_m = 0;
     g_turntable_speed_rpm_x100 = 0;
     g_turntable_speed_rpm = 0.0f;
+    g_turntable_revolution_count = 0;
+    g_turntable_total_counts = 0;
+    g_turntable_last_photo_total_counts = 0;
+    g_turntable_photo_interval_ms = 0U;
+    g_turntable_photo_interval_counts = 0;
+    turntable_previous_1ms_position = 0U;
+    turntable_last_photo_tick = 0U;
+    turntable_has_photo_event = 0U;
     turntable_window_sample_count = 0U;
     turntable_encoder_sample_divider = 0U;
     camera_trigger_reset_pending();

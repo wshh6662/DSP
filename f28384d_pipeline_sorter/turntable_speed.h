@@ -46,6 +46,11 @@ extern volatile int32_t  g_turntable_speed_rpm_x100;         // 带方向转速�
 extern volatile float    g_turntable_speed_rpm;              // 便于 CCS Watch 观察的浮点 rpm 值
 extern volatile uint32_t g_turntable_speed_update_count;     // 已完成的 50 ms 测速计算次数
 extern volatile uint32_t g_turntable_timer_interrupt_count;  // Timer0 中断累计次数，1 ms 加一
+extern volatile int32_t  g_turntable_revolution_count;       // 从测速初始化/复位起的有符号跨零圈数
+extern volatile int64_t  g_turntable_total_counts;           // 从测速初始化/复位起的连续带方向计数
+extern volatile int64_t  g_turntable_last_photo_total_counts; // 最近一次光电入瓶时的总计数
+extern volatile uint32_t g_turntable_photo_interval_ms;      // 最近两次光电入瓶间隔，ms
+extern volatile int64_t  g_turntable_photo_interval_counts;  // 最近两次光电入瓶间的编码器位移
 
 // 建立编码器 3 的位置基准，并启动周期 1 ms 的 CPU Timer0（编码器仍每 10 ms 采一次）。
 // 必须在 Interrupt_initModule()、Interrupt_initVectorTable() 和 Board_init() 之后调用。

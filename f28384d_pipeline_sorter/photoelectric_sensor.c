@@ -38,8 +38,15 @@ void photoelectric_sensor_init(void)
     g_photoelectric_raw_level =
         (uint16_t)GPIO_readPin(PHOTOELECTRIC_SENSOR_GPIO);
     photoelectric_previous_raw_level = g_photoelectric_raw_level;
-    g_photoelectric_detected =
-        (g_photoelectric_raw_level == 0U) ? 1U : 0U;
+    // NPN输入低有效：GPIO为0表示有瓶子，不是“未检测”。
+    if (g_photoelectric_raw_level == 0U)
+    {
+        g_photoelectric_detected = 1U;
+    }
+    else
+    {
+        g_photoelectric_detected = 0U;
+    }
     g_photoelectric_falling_edge = 0U;
     g_photoelectric_rising_edge = 0U;
     g_photoelectric_enter_count = 0U;

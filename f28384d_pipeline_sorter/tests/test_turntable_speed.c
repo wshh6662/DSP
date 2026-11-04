@@ -489,6 +489,32 @@ int main(void)
         stub_interrupts_disabled = false;
     }
 
+    // 诊断：每1 ms累计带方向位移，跨零不断档；记录相邻光电入瓶的时间和位移。
+    stub_encoder3_position = 9900U;
+    turntable_speed_init();
+    assert(g_turntable_total_counts == 0);
+    assert(g_turntable_revolution_count == 0);
+    stub_encoder3_position = 9999U;
+    run_timer_tick();
+    assert(g_turntable_total_counts == 99);
+    stub_encoder3_position = 0U;
+    run_timer_tick();
+    assert(g_turntable_revolution_count == 1);
+    assert(g_turntable_total_counts == 100);
+    stub_encoder3_position = 10U;
+    stub_photo_enter = 1U;
+    run_timer_tick();
+    assert(g_turntable_last_photo_total_counts == 110);
+    stub_encoder3_position = 50U;
+    stub_photo_enter = 1U;
+    run_timer_tick();
+    assert(g_turntable_photo_interval_ms == 1U);
+    assert(g_turntable_photo_interval_counts == 40);
+    stub_encoder3_position = 9999U;
+    run_timer_tick();
+    assert(g_turntable_revolution_count == 0);
+    assert(g_turntable_total_counts == 99);
+
     // ---- TCP 收到 re 后，硬件位置、测速基准和软件角度一起清零 ----
     turntable_speed_reset_encoder3();
     assert(stub_encoder3_position == 0U);
@@ -501,7 +527,9 @@ int main(void)
     assert(g_turntable_speed_rpm_x100 == 0);
     assert(g_turntable_speed_rpm == 0.0f);
     assert(stub_angle_init_count == 1U);
-    assert(turntable_speed_get_tick_count() == 300U);
+    assert(turntable_speed_get_tick_count() == 5U);
+    assert(g_turntable_total_counts == 0);
+    assert(g_turntable_revolution_count == 0);
 
     puts("Turntable speed tests passed.");
     return 0;

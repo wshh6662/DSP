@@ -55,8 +55,12 @@ static uint16_t photoelectric_tcp_receive_reset_command(void)
     available = getSn_RX_RSR(PHOTOELECTRIC_TCP_SOCKET);
     while (available != 0U)
     {
-        receive_length = (available > TCP_COMMAND_BUFFER_SIZE) ?
-                         TCP_COMMAND_BUFFER_SIZE : available;
+        // 每次最多读取本地缓冲区容量，剩余数据留到下一轮读取。
+        receive_length = available;
+        if (receive_length > TCP_COMMAND_BUFFER_SIZE)
+        {
+            receive_length = TCP_COMMAND_BUFFER_SIZE;
+        }
         g_photoelectric_last_receive_result = recv(
             PHOTOELECTRIC_TCP_SOCKET, command_buffer, receive_length);
         if (g_photoelectric_last_receive_result <= 0)
@@ -252,7 +256,11 @@ int32_t photoelectric_tcp_server_poll(int32_t encoder_rpm_x100,
 
     if (status == SOCK_ESTABLISHED)
     {
-        detected = (detected != 0U) ? 1U : 0U;
+        // 统一为0/1，避免不同非零值被误判成新的光电状态变化。
+        if (detected != 0U)
+        {
+            detected = 1U;
+        }
         if (state_valid == 0U)
         {
             // 新连接从当前采样建立基准，不发送/重放断线期间的变化。

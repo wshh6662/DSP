@@ -11,10 +11,10 @@
 
 typedef struct
 {
-    uint32_t previous_position;
-    int32_t travel_count;
-    uint16_t target_count;
-    uint16_t active;
+    uint32_t previous_position; // 上一次采样位置，用于计算本次位移。
+    int32_t travel_count;       // 入瓶后累计净位移，倒退时减少。
+    uint16_t target_count;      // 入瓶时锁定的拍照距离，单位：编码器计数。
+    uint16_t active;            // 1：等待到达拍照位置；0：空闲槽位。
 } camera_trigger_bottle_t;
 
 volatile uint32_t g_camera_trigger_count = 0U;
@@ -44,12 +44,14 @@ static uint16_t camera_trigger_target_from_speed(int32_t speed_rpm_x100)
         return base;
     }
 
-    // rpm_x100 * 8000 * delay_ms / (60000 * 100), rounded to nearest count.
+    // 将延迟期间的转动距离换算成提前量，并四舍五入到整数计数。
+    // rpm_x100 * 每圈计数 * delay_ms / (60000 * 100)。
     advance_counts = ((uint64_t)forward_rpm_x100 *
         CAMERA_TRIGGER_COUNTS_PER_REVOLUTION * delay_ms + 3000000ULL) /
         6000000ULL;
     if (advance_counts >= base)
     {
+        // 提前量不能超过基准距离，否则减法会下溢；此时目标限制为0。
         g_camera_trigger_compensation_saturated_count++;
         return 0U;
     }
@@ -58,10 +60,19 @@ static uint16_t camera_trigger_target_from_speed(int32_t speed_rpm_x100)
 
 static void camera_trigger_write_output(uint16_t active)
 {
+    // 这里记录的是逻辑触发状态，不是GPIO电平。
     g_camera_trigger_output_active = active;
 #if CAMERA_TRIGGER_OUTPUT_ENABLED && !defined(CAMERA_TRIGGER_HOST_TEST)
-    // K0 光耦输入低电平有效；GPIO0 拉低时 K0 向相机输入端输出 +24 V。
-    GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, (active != 0U) ? 0U : 1U);
+    if (active != 0U)
+    {
+        // 开始触发：GPIO拉低使光耦导通，K0向相机输出+24 V。
+        GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, 0U);
+    }
+    else
+    {
+        // 结束触发：GPIO置高关闭光耦，K0释放为开路。
+        GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, 1U);
+    }
 #endif
 }
 
@@ -76,6 +87,7 @@ static int32_t camera_trigger_wrap_delta(uint32_t current,
 {
     int32_t delta = (int32_t)current - (int32_t)previous;
 
+    // 跨过0/9999边界时还原短距离位移；要求相邻采样间位移小于半圈。
     if (delta > (int32_t)(CAMERA_TRIGGER_COUNTS_PER_REVOLUTION / 2U))
     {
         delta -= (int32_t)CAMERA_TRIGGER_COUNTS_PER_REVOLUTION;
@@ -92,6 +104,7 @@ void camera_trigger_init(void)
     uint16_t index;
 
 #if CAMERA_TRIGGER_OUTPUT_ENABLED && !defined(CAMERA_TRIGGER_HOST_TEST)
+    // 先锁存关闭电平，再配置为输出，避免初始化时误触发相机。
     GPIO_setPinConfig(CAMERA_TRIGGER_OUTPUT_PIN_CONFIG);
     GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, 1U);
     GPIO_setPadConfig(CAMERA_TRIGGER_OUTPUT_GPIO, GPIO_PIN_TYPE_OD);
@@ -128,6 +141,7 @@ void camera_trigger_on_bottle(uint32_t encoder_position, int32_t speed_rpm_x100)
         {
             camera_trigger_bottles[index].previous_position = encoder_position;
             camera_trigger_bottles[index].travel_count = 0L;
+            // 每瓶独立锁定目标，之后修改Watch参数不影响已进入队列的瓶子。
             camera_trigger_bottles[index].target_count =
                 camera_trigger_target_from_speed(speed_rpm_x100);
             g_camera_trigger_actual_target_counts =
@@ -168,6 +182,7 @@ void camera_trigger_update_position(uint32_t encoder_position)
             }
             else
             {
+                // K0正在输出或等待间隔，先排队，不能把多个瓶子的脉冲合成一个。
                 g_camera_trigger_pulse_queue_depth++;
                 g_camera_trigger_pulse_queue_count++;
             }
@@ -183,6 +198,7 @@ void camera_trigger_tick_1ms(void)
         if (camera_trigger_pulse_ticks == 0U)
         {
             camera_trigger_write_output(0U);
+            // 两个触发脉冲之间留出关闭阶段，供相机识别下一次触发沿。
             camera_trigger_gap_ticks = 1U;
         }
     }

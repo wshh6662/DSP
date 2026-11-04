@@ -16,6 +16,8 @@ static uint16_t rs485_request_sets_coil(const modbus_tcp_result_t *result,
                                        uint16_t target_address)
 {
     uint16_t bit_index;
+    uint16_t byte_index;
+    uint16_t bit_offset;
 
     if ((result->exception_code != 0U) ||
         (result->write_quantity == 0U))
@@ -26,8 +28,12 @@ static uint16_t rs485_request_sets_coil(const modbus_tcp_result_t *result,
     if ((result->function == MODBUS_FC_WRITE_SINGLE_COIL) &&
         (result->write_address == target_address))
     {
-        return ((rs485_request[4] == 0xFFU) &&
-                (rs485_request[5] == 0x00U)) ? 1U : 0U;
+        // FC05规定：FF 00表示置ON，00 00表示置OFF。
+        if ((rs485_request[4] == 0xFFU) && (rs485_request[5] == 0x00U))
+        {
+            return 1U;
+        }
+        return 0U;
     }
 
     if ((result->function == MODBUS_FC_WRITE_MULTIPLE_COILS) &&
@@ -36,8 +42,10 @@ static uint16_t rs485_request_sets_coil(const modbus_tcp_result_t *result,
          (uint32_t)target_address))
     {
         bit_index = (uint16_t)(target_address - result->write_address);
-        return (uint16_t)((rs485_request[7U + (bit_index >> 3U)] >>
-                           (bit_index & 7U)) & 0x01U);
+        // FC0F的数据从第7字节开始，每字节8个线圈，低位对应较小地址。
+        byte_index = (uint16_t)(7U + bit_index / 8U);
+        bit_offset = (uint16_t)(bit_index % 8U);
+        return (uint16_t)((rs485_request[byte_index] >> bit_offset) & 0x01U);
     }
 
     return 0U;

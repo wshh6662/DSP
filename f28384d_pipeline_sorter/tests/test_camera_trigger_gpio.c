@@ -62,7 +62,8 @@ static void test_k0_starts_off_and_pulses_at_115_degrees(void)
     assert(g_camera_trigger_output_active == 1U);
 
     assert(g_camera_trigger_count == 1U);
-    for (tick = 0U; tick < 4U; tick++)
+    assert(CAMERA_TRIGGER_PULSE_TICKS == 10U);
+    for (tick = 0U; tick < CAMERA_TRIGGER_PULSE_TICKS - 1U; tick++)
     {
         camera_trigger_tick_1ms();
         assert(g_camera_trigger_output_active == 1U);
@@ -87,7 +88,9 @@ static void test_simultaneous_bottles_produce_separate_pulses(void)
     assert(g_camera_trigger_count == CAMERA_TRIGGER_MAX_PENDING);
     assert(g_camera_trigger_pulse_queue_count == CAMERA_TRIGGER_MAX_PENDING - 1U);
     assert(g_camera_trigger_pulse_queue_depth == CAMERA_TRIGGER_MAX_PENDING - 1U);
-    for (index = 0U; index < CAMERA_TRIGGER_MAX_PENDING * 7U; index++)
+    for (index = 0U;
+         index < CAMERA_TRIGGER_MAX_PENDING * (CAMERA_TRIGGER_PULSE_TICKS + 2U);
+         index++)
     {
         camera_trigger_tick_1ms();
     }

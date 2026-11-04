@@ -125,11 +125,23 @@ uint16_t photoelectric_tcp_build_payload(
     payload_write_fixed_x100(&writer, angle_degrees_x100);
 
     payload_write_text(&writer, ",photo=");
-    payload_write_char(&writer, (detected != 0U) ? '1' : '0');
+    if (detected != 0U)
+    {
+        payload_write_char(&writer, '1');
+    }
+    else
+    {
+        payload_write_char(&writer, '0');
+    }
 
     payload_write_text(&writer, "\r\n");
 
-    return (writer.overflow != 0U) ? 0U : writer.length;
+    // 容量不足时整行作废，不能把截断的报文当作成功结果发送。
+    if (writer.overflow != 0U)
+    {
+        return 0U;
+    }
+    return writer.length;
 }
 
 // 周期必须非零；调用方负责在发送到期后重新开始计数。
