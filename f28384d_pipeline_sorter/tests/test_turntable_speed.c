@@ -275,8 +275,8 @@ int main(void)
     static const uint32_t window_forward[5] = {120U, 140U, 160U, 180U, 200U};
     static const uint32_t window_reverse[5] = {180U, 160U, 140U, 120U, 100U};
     static const uint32_t window_fast[5] = {880U, 1660U, 2440U, 3220U, 4000U};
-    static const uint32_t window_forward_rollover[5] = {7990U, 7995U, 0U, 5U, 10U};
-    static const uint32_t window_reverse_rollover[5] = {5U, 0U, 7995U, 7990U, 7985U};
+    static const uint32_t window_forward_rollover[5] = {9990U, 9995U, 0U, 5U, 10U};
+    static const uint32_t window_reverse_rollover[5] = {5U, 0U, 9995U, 9990U, 9985U};
 
     uint16_t index;
 
@@ -306,9 +306,9 @@ int main(void)
     assert((TURNTABLE_ENCODER_SAMPLE_FREQUENCY_HZ *
             TURNTABLE_ENCODER_SAMPLE_INTERVAL_TICKS) ==
            TURNTABLE_TIMER_TICK_FREQUENCY_HZ);
-    assert(TURNTABLE_SPEED_COUNTS_PER_REVOLUTION == 8000L);
-    assert(TURNTABLE_SPEED_COUNTS_ROLLOVER == 8000L);
-    assert(TURNTABLE_SPEED_COUNTS_ROLLOVER_HALF == 4000L);
+    assert(TURNTABLE_SPEED_COUNTS_PER_REVOLUTION == 10000L);
+    assert(TURNTABLE_SPEED_COUNTS_ROLLOVER == 10000L);
+    assert(TURNTABLE_SPEED_COUNTS_ROLLOVER_HALF == 5000L);
 
     // 初始化后用当前位置建立基准，第一次采样不会产生虚假位移。
     assert(g_turntable_encoder_position == 100U);
@@ -378,27 +378,27 @@ int main(void)
     // ---- 反转普通计数 previous = 120，current = 100，delta = -20 ----
     assert(turntable_speed_wrap_delta(100U, 120U) == -20);
 
-    // ---- 正转跨零 previous = 7990，current = 5，delta = +15 ----
-    assert(turntable_speed_wrap_delta(5U, 7990U) == 15);
+    // ---- 正转跨零 previous = 9990，current = 5，delta = +15 ----
+    assert(turntable_speed_wrap_delta(5U, 9990U) == 15);
 
-    // ---- 反转跨零 previous = 5，current = 7990，delta = -15 ----
-    assert(turntable_speed_wrap_delta(7990U, 5U) == -15);
+    // ---- 反转跨零 previous = 5，current = 9990，delta = -15 ----
+    assert(turntable_speed_wrap_delta(9990U, 5U) == -15);
 
     // 边界：正好相差半个计数周期时不改判方向。
     assert(turntable_speed_wrap_delta(100U, 100U) == 0);
-    assert(turntable_speed_wrap_delta(4000U, 0U) == 4000);
-    assert(turntable_speed_wrap_delta(0U, 4000U) == -4000);
-    assert(turntable_speed_wrap_delta(7999U, 0U) == -1);
-    assert(turntable_speed_wrap_delta(0U, 7999U) == 1);
+    assert(turntable_speed_wrap_delta(5000U, 0U) == 5000);
+    assert(turntable_speed_wrap_delta(0U, 5000U) == -5000);
+    assert(turntable_speed_wrap_delta(9999U, 0U) == -1);
+    assert(turntable_speed_wrap_delta(0U, 9999U) == 1);
 
-    // ---- 0.01 rpm 定点换算：rpm_x100 = M × 15 ----
+    // ---- 0.01 rpm 定点换算：rpm_x100 = M × 12 ----
     assert(turntable_speed_rpm_x100_from_count(0) == 0);
-    assert(turntable_speed_rpm_x100_from_count(100) == 1500);
-    assert(turntable_speed_rpm_x100_from_count(-100) == -1500);
-    assert(turntable_speed_rpm_x100_from_count(1) == 15);
-    assert(turntable_speed_rpm_x100_from_count(-1) == -15);
-    assert(turntable_speed_rpm_x100_from_count(34) == 510);
-    assert(turntable_speed_rpm_x100_from_count(50) == 750);
+    assert(turntable_speed_rpm_x100_from_count(100) == 1200);
+    assert(turntable_speed_rpm_x100_from_count(-100) == -1200);
+    assert(turntable_speed_rpm_x100_from_count(1) == 12);
+    assert(turntable_speed_rpm_x100_from_count(-1) == -12);
+    assert(turntable_speed_rpm_x100_from_count(34) == 408);
+    assert(turntable_speed_rpm_x100_from_count(50) == 600);
 
     // ---- 5 次 10 ms 采样累加成 M，不能把单次 delta 当成 50 ms 的 M ----
     // 上一个窗口停在 100，这里开始新的 50 ms 窗口。
@@ -424,32 +424,32 @@ int main(void)
     run_encoder_sample(window_forward[4]);
     assert(g_turntable_sample_delta == 20);
     assert(g_turntable_accumulated_count == 0);
-    // M = +100（= 5 × 20）对应 15.00 rpm。
-    assert_window(100, 1500, 15.00f, 2U);
+    // M = +100（= 5 × 20）对应 12.00 rpm。
+    assert_window(100, 1200, 12.00f, 2U);
 
     // ---- 反转整窗口：M = -100，转速应为负 ----
     run_encoder_samples(window_reverse, 5U);
-    assert_window(-100, -1500, -15.00f, 3U);
+    assert_window(-100, -1200, -12.00f, 3U);
 
     // ---- 高速正转整窗口：M = +3900 ----
     run_encoder_samples(window_fast, 5U);
     assert(g_turntable_sample_delta == 780);
-    assert_window(3900, 58500, 585.00f, 4U);
+    assert_window(3900, 46800, 468.00f, 4U);
 
-    // 为跨零窗口建立 7900 计数的位置基准。
-    g_turntable_encoder_position = 7900U;
-    g_turntable_previous_position = 7900U;
-    stub_encoder3_position = 7900U;
+    // 为跨零窗口建立 9900 计数的位置基准。
+    g_turntable_encoder_position = 9900U;
+    g_turntable_previous_position = 9900U;
+    stub_encoder3_position = 9900U;
 
-    // ---- 正转跨零整窗口：7999 之后回到 0，delta 仍为小幅正值 ----
+    // ---- 正转跨零整窗口：9999 之后回到 0，delta 仍为小幅正值 ----
     run_encoder_samples(window_forward_rollover, 5U);
     assert(g_turntable_sample_delta == 5);
-    assert_window(110, 1650, 16.50f, 5U);
+    assert_window(110, 1320, 13.20f, 5U);
 
-    // ---- 反转跨零整窗口：0 之前退到 7999，delta 仍为小幅负值 ----
+    // ---- 反转跨零整窗口：0 之前退到 9999，delta 仍为小幅负值 ----
     run_encoder_samples(window_reverse_rollover, 5U);
     assert(g_turntable_sample_delta == -5);
-    assert_window(-25, -375, -3.75f, 6U);
+    assert_window(-25, -300, -3.00f, 6U);
 
     // 6 个窗口 × 5 次采样 × 10 个 tick = 300 次 1 ms 中断。
     assert(g_turntable_timer_interrupt_count == 300U);
@@ -473,7 +473,7 @@ int main(void)
     }
 
     // ---- 临界区读取：复制快照前后各开关一次全局中断 ----
-    assert(turntable_speed_get_rpm_x100() == -375);
+    assert(turntable_speed_get_rpm_x100() == -300);
     assert(stub_disable_global_count != 0U);
     assert(stub_disable_global_count == stub_enable_global_count);
     assert(turntable_speed_get_rpm_x100() == g_turntable_speed_rpm_x100);

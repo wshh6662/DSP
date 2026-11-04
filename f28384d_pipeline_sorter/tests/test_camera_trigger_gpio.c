@@ -45,6 +45,7 @@ static void test_k0_starts_off_and_pulses_at_115_degrees(void)
     uint16_t tick;
 
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     assert(last_pin_config == GPIO_0_GPIO0);
     assert(last_pad_pin == 0U);
     assert(last_pad_type == GPIO_PIN_TYPE_OD);
@@ -77,6 +78,7 @@ static void test_simultaneous_bottles_produce_separate_pulses(void)
     uint16_t index;
     uint32_t previous_pulses = pulse_start_count;
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     for (index = 0U; index < CAMERA_TRIGGER_MAX_PENDING; index++)
     {
         camera_trigger_on_bottle(0U, 0);

@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-// 2000 P/R 编码器经 A/B 两相四倍频后，每圈 8000 个计数；角度以 0.01 度返回。
-#define TURNTABLE_ANGLE_COUNTS_PER_REVOLUTION   8000L
+// 2500 P/R 编码器经 A/B 两相四倍频后，每圈 10000 个计数；角度以 0.01 度返回。
+#define TURNTABLE_ANGLE_COUNTS_PER_REVOLUTION   10000L
 
 // CCS Watch 变量。
 extern volatile int32_t g_turntable_angle_accumulated_counts; // 复位零点后的单圈位置计数，范围 0～7999

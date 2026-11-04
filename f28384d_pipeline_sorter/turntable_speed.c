@@ -6,16 +6,16 @@
 // M 法测速原理：
 //   1. CPU Timer0 每 1 ms 读取一次 EQEP_getPosition(myEQEP3_BASE) 定位相机；
 //      每 10 个 tick（即 10 ms）才把该位置计入一次 M 法测速采样；
-//   2. 本次位置减上次位置得到带方向的计数差 delta，并处理 0～7999 回绕；
+//   2. 本次位置减上次位置得到带方向的计数差 delta，并处理 0～9999 回绕；
 //   3. 连续 5 次 10 ms 的 delta 累加成一个 50 ms 测速窗口，累加值就是 M；
-//   4. rpm = 60 × M / (8000 × 0.05) = M × 0.15。
+//   4. rpm = 60 × M / (10000 × 0.05) = M × 0.12。
 //
 // 1 ms 时基用于及时采样光电输入；编码器的采样率、M 法窗口长度和计算方式都没有变。
 //
 // 主用百分之一 rpm 的定点整数表示转速，中断里只做整数乘除，浮点值仅用于 CCS Watch：
-//   speed_rpm_x100 = M × 15
-//   例：M = 100   -> 1500   ->  15.00 rpm
-//       M = -100  -> -1500  -> -15.00 rpm（负号表示反转）
+//   speed_rpm_x100 = M × 12
+//   例：M = 100   -> 1200   ->  12.00 rpm
+//       M = -100  -> -1200  -> -12.00 rpm（负号表示反转）
 //       M = 0     -> 0      ->   0.00 rpm
 //
 // 测速窗口长度只由 Timer0 决定，和主循环里的 TCP 轮询、DEVICE_DELAY_US 无关，
@@ -35,8 +35,8 @@
 #include "turntable_speed.h"
 
 // ---- CCS Watch 变量 ----
-volatile uint32_t g_turntable_encoder_position = 0U;       // 当前读取的编码器 3 位置，范围 0～7999
-volatile uint32_t g_turntable_previous_position = 0U;      // 上一次 10 ms 采样的位置，范围 0～7999
+volatile uint32_t g_turntable_encoder_position = 0U;       // 当前读取的编码器 3 位置，范围 0～9999
+volatile uint32_t g_turntable_previous_position = 0U;      // 上一次 10 ms 采样的位置，范围 0～9999
 volatile int32_t  g_turntable_sample_delta = 0;            // 最近一次 10 ms 采样的带方向计数差
 volatile int32_t  g_turntable_accumulated_count = 0;       // 当前 50 ms 窗口内已累计的计数增量
 volatile int32_t  g_turntable_speed_count_m = 0;           // 最近一个 50 ms 测速窗口内的 M 值
@@ -58,8 +58,8 @@ static uint16_t turntable_encoder_sample_divider = 0U;
     ((DEVICE_SYSCLK_FREQ / TURNTABLE_TIMER_TICK_FREQUENCY_HZ) - 1U)
 
 // 把本次位置与上次位置之差换算成带方向的计数增量。
-// QPOSCNT 在 0～7999 之间循环：正转跨零得到很大的负数，反转跨零得到很大的正数，
-// 超过半个计数周期就认为发生了回绕，加减一个 8000 换回真正的位移。
+// QPOSCNT 在 0～9999 之间循环：正转跨零得到很大的负数，反转跨零得到很大的正数，
+// 超过半个计数周期就认为发生了回绕，加减一个 10000 换回真正的位移。
 int32_t turntable_speed_wrap_delta(uint32_t current_position,
                                    uint32_t previous_position)
 {
@@ -77,11 +77,11 @@ int32_t turntable_speed_wrap_delta(uint32_t current_position,
     return delta;
 }
 
-// rpm = 60 × M / (8000 × 0.05) = M × 0.15
-// rpm × 100 = M × 15
+// rpm = 60 × M / (10000 × 0.05) = M × 0.12
+// rpm × 100 = M × 12
 int32_t turntable_speed_rpm_x100_from_count(int32_t count_m)
 {
-    return count_m * 15L;
+    return count_m * 12L;
 }
 
 // 推进一次 10 ms 采样：算 delta、累加 M，满 5 次就发布一次转速。

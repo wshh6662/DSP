@@ -7,6 +7,7 @@
 static void test_positive_115_degree_travel_triggers_once(void)
 {
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     camera_trigger_on_bottle(300U, 0);
     camera_trigger_update_position(2855U);
     assert(g_camera_trigger_count == 0U);
@@ -19,6 +20,7 @@ static void test_positive_115_degree_travel_triggers_once(void)
 static void test_two_bottles_keep_separate_start_positions(void)
 {
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     camera_trigger_on_bottle(0U, 0);
     camera_trigger_update_position(500U);
     camera_trigger_on_bottle(500U, 0);
@@ -33,18 +35,20 @@ static void test_two_bottles_keep_separate_start_positions(void)
 static void test_rollover_and_reverse_do_not_trigger_early(void)
 {
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     camera_trigger_on_bottle(7500U, 0);
-    camera_trigger_update_position(100U);
+    camera_trigger_update_position(8000U);
     assert(g_camera_trigger_count == 0U);
-    camera_trigger_update_position(7900U);
+    camera_trigger_update_position(7000U);
     assert(g_camera_trigger_count == 0U);
-    camera_trigger_update_position(2056U);
+    camera_trigger_update_position(56U);
     assert(g_camera_trigger_count == 1U);
 }
 
 static void test_reset_discards_pending_bottle(void)
 {
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     camera_trigger_on_bottle(0U, 0);
     camera_trigger_update_position(2555U);
     camera_trigger_reset_pending();
@@ -55,6 +59,7 @@ static void test_reset_discards_pending_bottle(void)
 static void test_reverse_distance_is_not_absolute(void)
 {
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     camera_trigger_on_bottle(3000U, 0);
     camera_trigger_update_position(444U); // 倒退2556计数不能触发。
     assert(g_camera_trigger_count == 0U);
@@ -68,6 +73,7 @@ static void test_pending_slots_are_released_after_forward_travel(void)
 {
     uint16_t index;
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     for (index = 0U; index < CAMERA_TRIGGER_MAX_PENDING + 1U; index++)
     {
         camera_trigger_on_bottle(0U, 0);
@@ -102,18 +108,19 @@ static void test_delay_advances_trigger_by_encoder_counts(void)
     camera_trigger_init();
     g_camera_trigger_base_counts = 2556U;
     g_camera_trigger_delay_ms = 10U;
-    camera_trigger_on_bottle(0U, 3000); // 30 rpm: 40 counts in 10 ms.
-    assert(g_camera_trigger_actual_target_counts == 2516U);
+    camera_trigger_on_bottle(0U, 3000); // 30 rpm: 50 counts in 10 ms.
+    assert(g_camera_trigger_actual_target_counts == 2506U);
     g_camera_trigger_delay_ms = 0U; // 已入瓶目标不随现场调参跳变。
-    camera_trigger_update_position(2515U);
+    camera_trigger_update_position(2505U);
     assert(g_camera_trigger_count == 0U);
-    camera_trigger_update_position(2516U);
+    camera_trigger_update_position(2506U);
     assert(g_camera_trigger_count == 1U);
 }
 
 static void test_zero_delay_and_reverse_speed_keep_base_position(void)
 {
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     camera_trigger_on_bottle(0U, 3000);
     assert(g_camera_trigger_actual_target_counts == 2556U);
     camera_trigger_update_position(2555U);
@@ -122,6 +129,7 @@ static void test_zero_delay_and_reverse_speed_keep_base_position(void)
     assert(g_camera_trigger_count == 1U);
 
     camera_trigger_init();
+    g_camera_trigger_base_counts = 2556U;
     g_camera_trigger_delay_ms = 10U;
     camera_trigger_on_bottle(0U, -3000);
     assert(g_camera_trigger_actual_target_counts == 2556U);
@@ -139,8 +147,18 @@ static void test_excess_delay_clamps_at_entry_and_records_it(void)
     assert(g_camera_trigger_count == 1U);
 }
 
+static void test_default_triggers_at_optical_event(void)
+{
+    camera_trigger_init();
+    assert(g_camera_trigger_base_counts == 0U);
+    camera_trigger_on_bottle(1234U, 0);
+    camera_trigger_update_position(1234U);
+    assert(g_camera_trigger_count == 1U);
+}
+
 int main(void)
 {
+    test_default_triggers_at_optical_event();
     test_positive_115_degree_travel_triggers_once();
     test_two_bottles_keep_separate_start_positions();
     test_rollover_and_reverse_do_not_trigger_early();

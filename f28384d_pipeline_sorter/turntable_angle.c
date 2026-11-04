@@ -6,7 +6,7 @@
 #include "driverlib.h"
 #include "turntable_angle.h"
 
-volatile int32_t g_turntable_angle_accumulated_counts = 0; // 复位零点后的单圈位置计数，范围 0～7999
+volatile int32_t g_turntable_angle_accumulated_counts = 0; // 复位零点后的单圈位置计数，范围 0～9999
 
 // 仅重建软件角度零点；硬件 eQEP 位置由调用方按需复位。
 void turntable_angle_init(void)
