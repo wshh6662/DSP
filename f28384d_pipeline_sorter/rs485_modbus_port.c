@@ -12,7 +12,7 @@ static uint16_t rs485_idle_polls = 0U;
 static uint16_t rs485_count_reset_requested = 0U; // 交给主循环消费的计数清零请求。
 
 // 只识别成功的 FC05/FC0F 写 ON 命令，区分单线圈值与多线圈位打包格式。
-static uint16_t rs485_request_sets_coil(const modbus_tcp_result_t *result,
+static uint16_t rs485_request_sets_coil(const modbus_result_t *result,
                                        uint16_t target_address)
 {
     uint16_t bit_index;
@@ -84,7 +84,7 @@ static void rs485_send_response(uint16_t response_length)
     while (SCI_isTransmitterBusy(SCIB_BASE))
     {
     }
-    DEVICE_DELAY_US(100U);
+    DEVICE_DELAY_US(RS485_MODBUS_TX_TAIL_US);
 
     rs485_set_receive_mode();
 }
@@ -92,7 +92,7 @@ static void rs485_send_response(uint16_t response_length)
 // 校验完整请求、更新寄存器映射，并处理 HMI 的一次性命令线圈。
 static void rs485_process_request(uint32_t detection_count)
 {
-    modbus_tcp_result_t result;
+    modbus_result_t result;
     uint16_t response_length;
 
     response_length = ModbusRtu_ProcessRequest(
@@ -109,18 +109,18 @@ static void rs485_process_request(uint32_t detection_count)
                                RS485_MODBUS_COUNT_RESET_COIL_ADDRESS) != 0U)
     {
         rs485_count_reset_requested = 1U;
-        ModbusTcp_ClearCoil(RS485_MODBUS_COUNT_RESET_COIL_ADDRESS);
+        ModbusCore_ClearCoil(RS485_MODBUS_COUNT_RESET_COIL_ADDRESS);
     }
     // 以下两项当前只恢复命令线圈；这里未执行实际队列清空或报警清除业务。
     if (rs485_request_sets_coil(&result,
                                RS485_MODBUS_QUEUE_RESET_COIL_ADDRESS) != 0U)
     {
-        ModbusTcp_ClearCoil(RS485_MODBUS_QUEUE_RESET_COIL_ADDRESS);
+        ModbusCore_ClearCoil(RS485_MODBUS_QUEUE_RESET_COIL_ADDRESS);
     }
     if (rs485_request_sets_coil(&result,
                                RS485_MODBUS_ALARM_CLEAR_COIL_ADDRESS) != 0U)
     {
-        ModbusTcp_ClearCoil(RS485_MODBUS_ALARM_CLEAR_COIL_ADDRESS);
+        ModbusCore_ClearCoil(RS485_MODBUS_ALARM_CLEAR_COIL_ADDRESS);
     }
 
     rs485_request_length = 0U;
@@ -137,7 +137,7 @@ void rs485_modbus_port_init(void)
     // 将新版板卡标注的 SCI2 引脚连接到 F28384D 的 SCIB 外设。
     GPIO_setPinConfig(GPIO_54_SCIB_TX);
     GPIO_setPinConfig(GPIO_55_SCIB_RX);
-    GPIO_setPinConfig(GPIO_133_GPIO133);
+    GPIO_setPinConfig(RS485_MODBUS_DIRECTION_PIN_CONFIG);
 
     GPIO_setPadConfig(54U, GPIO_PIN_TYPE_STD);
     GPIO_setPadConfig(55U, GPIO_PIN_TYPE_STD);

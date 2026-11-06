@@ -12,6 +12,8 @@
 #define GPIO_PIN_TYPE_STD            0U
 #define GPIO_PIN_TYPE_OD             0x0004U
 #define GPIO_0_GPIO0                0x00060000U
+#define GPIO_1_GPIO1                1U
+#define GPIO_4_GPIO4                4U
 #define GPIO_QUAL_SYNC               0U
 #define GPIO_QUAL_ASYNC              3U
 

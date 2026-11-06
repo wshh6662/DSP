@@ -14,6 +14,7 @@ New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
     -I $projectRoot `
     (Join-Path $PSScriptRoot 'test_modbus_tcp.c') `
     (Join-Path $projectRoot 'modbus_tcp_server.c') `
+    (Join-Path $projectRoot 'modbus_core.c') `
     -o $testExecutable
 
 if ($LASTEXITCODE -ne 0) {

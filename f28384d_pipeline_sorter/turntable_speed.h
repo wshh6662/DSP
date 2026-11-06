@@ -2,6 +2,7 @@
 #define TURNTABLE_SPEED_H
 
 #include <stdint.h>
+#include "app_config.h"
 
 #if defined(__TMS320C2000__)
 #define TURNTABLE_SPEED_ISR     __interrupt
@@ -15,19 +16,12 @@ extern "C" {
 
 // 编码器 3：2500 P/R，A/B 两相四倍频后每转 10000 个计数，无 Z 相。
 // SysConfig 把 QPOSCNT 配成 EQEP_POSITION_RESET_MAX_POS，计到 9999 后回到 0。
-#define TURNTABLE_SPEED_COUNTS_PER_REVOLUTION   10000L
-#define TURNTABLE_SPEED_COUNTS_ROLLOVER         10000L
-#define TURNTABLE_SPEED_COUNTS_ROLLOVER_HALF    5000L
 
 // CPU Timer0 时基：1 ms 一个 tick（1000 Hz）。
 // 1 ms 时基确保光电传感器的上升沿和下降沿能及时采样。
-#define TURNTABLE_TIMER_TICK_FREQUENCY_HZ       1000U
 
 // 编码器每 1 ms 读取用于相机触发；每 10 个 tick 才计入一次测速采样，
 // 连续 5 次采样仍然组成 50 ms 的 M 法测速窗口，精度与窗口长度都没有变化。
-#define TURNTABLE_ENCODER_SAMPLE_INTERVAL_TICKS 10U
-#define TURNTABLE_ENCODER_SAMPLE_FREQUENCY_HZ   100U
-#define TURNTABLE_SPEED_SAMPLES_PER_WINDOW      5U
 
 // 三个常量必须自洽：时基频率 = 编码器采样频率 × 分频比。
 #if (TURNTABLE_TIMER_TICK_FREQUENCY_HZ != \

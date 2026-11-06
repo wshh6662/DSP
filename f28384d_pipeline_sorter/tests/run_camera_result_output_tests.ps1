@@ -1,8 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $source = Get-Content (Join-Path $project 'empty_driverlib_main.c') -Raw
-$block = [regex]::Match($source, '(?s)#define CAMERA_BUZZER_DURATION_TICKS.*?(?=void main\(void\))').Value
-if (-not $block) { throw 'Missing camera result output control.' }
 if ($source -notmatch 'camera_result_init\(\);\s*camera_result_output_init\(\);' -or
     $source -notmatch '(?s)photoelectric_tcp_server_poll\(.*camera_result_output_poll\(\);') {
     throw 'Missing output initialization or post-receive polling.'
@@ -12,10 +10,9 @@ $mock = @'
 #include <stdint.h>
 #include <assert.h>
 #include "camera_result.h"
-#define GPIO_1_GPIO1 1U
-#define GPIO_4_GPIO4 4U
-#define GPIO_PIN_TYPE_OD 1U
-#define GPIO_DIR_MODE_OUT 1U
+#include "app_config.h"
+#include "camera_result_output.h"
+#include "driverlib.h"
 static uint32_t pins[5], configured, directed, padded, writes;
 static uint32_t now;
 uint32_t turntable_speed_get_tick_count(void) { return now; }
@@ -70,8 +67,8 @@ $dir = Join-Path $env:TEMP 'f28384d_pipeline_sorter_tests'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $generated = Join-Path $dir 'test_camera_result_output.c'
 $exe = Join-Path $dir 'test_camera_result_output.exe'
-[IO.File]::WriteAllText($generated, $mock + "`n" + $block + "`n" + $test, [Text.UTF8Encoding]::new($false))
-& gcc -std=c99 -Wall -Wextra -Werror -I $project $generated (Join-Path $project 'camera_result.c') -o $exe
+[IO.File]::WriteAllText($generated, $mock + "`n" + $test, [Text.UTF8Encoding]::new($false))
+& gcc -std=c99 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'stubs') -I $project $generated (Join-Path $project 'camera_result_output.c') (Join-Path $project 'camera_result.c') -o $exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

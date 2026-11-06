@@ -66,12 +66,12 @@ static void camera_trigger_write_output(uint16_t active)
     if (active != 0U)
     {
         // 开始触发：GPIO拉低使光耦导通，K0向相机输出+24 V。
-        GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, 0U);
+        GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, APP_OUTPUT_ON_LEVEL);
     }
     else
     {
         // 结束触发：GPIO置高关闭光耦，K0释放为开路。
-        GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, 1U);
+        GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, APP_OUTPUT_OFF_LEVEL);
     }
 #endif
 }
@@ -106,7 +106,7 @@ void camera_trigger_init(void)
 #if CAMERA_TRIGGER_OUTPUT_ENABLED && !defined(CAMERA_TRIGGER_HOST_TEST)
     // 先锁存关闭电平，再配置为输出，避免初始化时误触发相机。
     GPIO_setPinConfig(CAMERA_TRIGGER_OUTPUT_PIN_CONFIG);
-    GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, 1U);
+    GPIO_writePin(CAMERA_TRIGGER_OUTPUT_GPIO, APP_OUTPUT_OFF_LEVEL);
     GPIO_setPadConfig(CAMERA_TRIGGER_OUTPUT_GPIO, GPIO_PIN_TYPE_OD);
     GPIO_setDirectionMode(CAMERA_TRIGGER_OUTPUT_GPIO, GPIO_DIR_MODE_OUT);
 #endif

@@ -52,7 +52,7 @@ int main(void)
                ModbusRtu_CalculateCrc(request, sizeof(request)),
                0xCA85U);
 
-    ModbusTcp_ResetStorage();
+    ModbusCore_ResetStorage();
     response_length = ModbusRtu_ProcessRequest(
         request_with_crc,
         sizeof(request_with_crc),

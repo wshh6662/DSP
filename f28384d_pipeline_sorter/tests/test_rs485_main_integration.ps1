@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $mainPath = Join-Path $projectRoot 'empty_driverlib_main.c'
-$tcpHeaderPath = Join-Path $projectRoot 'photoelectric_tcp_server.h'
+$tcpHeaderPath = Join-Path $projectRoot 'app_config.h'
 $cprojectPath = Join-Path $projectRoot '.cproject'
 
 $main = Get-Content -LiteralPath $mainPath -Raw
@@ -10,9 +10,9 @@ $tcpHeader = Get-Content -LiteralPath $tcpHeaderPath -Raw
 $cproject = Get-Content -LiteralPath $cprojectPath -Raw
 
 $checks = @(
-    @{ Name = 'main includes Modbus storage'; Pattern = '#include\s+"modbus_tcp_server\.h"'; Text = $main },
+    @{ Name = 'main includes Modbus storage'; Pattern = '#include\s+"modbus_core\.h"'; Text = $main },
     @{ Name = 'main includes RS485 port'; Pattern = '#include\s+"rs485_modbus_port\.h"'; Text = $main },
-    @{ Name = 'main resets Modbus storage'; Pattern = 'ModbusTcp_ResetStorage\s*\(\s*\)'; Text = $main },
+    @{ Name = 'main resets Modbus storage'; Pattern = 'ModbusCore_ResetStorage\s*\(\s*\)'; Text = $main },
     @{ Name = 'main initializes RS485 port'; Pattern = 'rs485_modbus_port_init\s*\(\s*\)'; Text = $main },
     @{ Name = 'main takes a photoelectric count snapshot'; Pattern = 'photoelectric_sensor_get_snapshot\s*\([^;]*&bottle_count_snapshot\s*\)'; Text = $main },
     @{ Name = 'main polls RS485 with detection count'; Pattern = 'rs485_modbus_port_poll\s*\(\s*bottle_count_snapshot\s*\)'; Text = $main },

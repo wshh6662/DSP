@@ -110,7 +110,7 @@ if (-not $turntable_source.Contains('turntable_angle_update_delta(delta);')) {
 
 # ---- 时基常量 ----
 $turntable_header = Get-Content -Raw -LiteralPath `
-    (Join-Path $project_root 'turntable_speed.h')
+    (Join-Path $project_root 'app_config.h')
 
 if ($turntable_header -notmatch '#define\s+TURNTABLE_TIMER_TICK_FREQUENCY_HZ\s+1000U') {
     throw 'The Timer0 tick frequency must be 1000 Hz.'

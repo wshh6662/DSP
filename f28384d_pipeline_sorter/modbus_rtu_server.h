@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "modbus_tcp_server.h"
+#include "modbus_core.h"
 
 #ifdef __cplusplus
 extern "C" {

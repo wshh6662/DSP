@@ -2,13 +2,13 @@
 #define PHOTOELECTRIC_SENSOR_H
 
 #include <stdint.h>
+#include "app_config.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // 板卡 IN0 经隔离输入电路连接到 CPU1 GPIO26。
-#define PHOTOELECTRIC_SENSOR_GPIO    26U
 
 // CCS Watch 诊断变量：电平、检测状态、最近边沿状态和累计次数。
 extern volatile uint16_t g_photoelectric_raw_level;

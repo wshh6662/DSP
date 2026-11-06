@@ -17,6 +17,7 @@ New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
     (Join-Path $projectRoot 'rs485_modbus_port.c') `
     (Join-Path $projectRoot 'modbus_rtu_server.c') `
     (Join-Path $projectRoot 'modbus_tcp_server.c') `
+    (Join-Path $projectRoot 'modbus_core.c') `
     -o $testExecutable
 
 if ($LASTEXITCODE -ne 0) {

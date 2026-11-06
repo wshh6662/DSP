@@ -90,7 +90,11 @@ int32_t turntable_speed_wrap_delta(uint32_t current_position,
 // rpm × 100 = M × 12
 int32_t turntable_speed_rpm_x100_from_count(int32_t count_m)
 {
-    return count_m * 12L;
+    return (int32_t)((int64_t)count_m * 6000LL *
+        TURNTABLE_TIMER_TICK_FREQUENCY_HZ /
+        ((int64_t)TURNTABLE_SPEED_COUNTS_PER_REVOLUTION *
+         TURNTABLE_ENCODER_SAMPLE_INTERVAL_TICKS *
+         TURNTABLE_SPEED_SAMPLES_PER_WINDOW));
 }
 
 // 推进一次 10 ms 采样：算 delta、累加 M，满 5 次就发布一次转速。

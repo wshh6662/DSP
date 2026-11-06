@@ -4,23 +4,16 @@
 //#############################################################################
 
 #ifdef PHOTOELECTRIC_HOST_TEST
-#include <driverlib.h>
-#include <device.h>
-#include <board.h>
-#include <wizchip_conf.h>
 #include <w5500.h>
 #include <socket.h>
 #else
-#include "driverlib.h"
-#include "device.h"
-#include "board.h"
-#include "wizchip_conf.h"
 #include "w5500.h"
 #include "socket.h"
 #endif
 #include "photoelectric_tcp_payload.h"
 #include "photoelectric_tcp_server.h"
 #include "camera_result.h"
+#include "w5500_port.h"
 
 #define TCP_KEEPALIVE_5S_UNITS    2U // W5500 保活间隔：2 个 5 秒单位。
 #define TCP_COMMAND_BUFFER_SIZE   8U // 单次读取量，较长数据流分批处理。
@@ -100,107 +93,12 @@ static uint16_t photoelectric_tcp_receive_reset_command(void)
     return reset_requested;
 }
 
-// W5500 SPI 片选低有效，由 WIZnet 驱动在访问芯片时调用。
-static void photoelectric_w5500_select(void)
-{
-    GPIO_writePin(W5500_CS, 0U);
-}
-
-// 一次芯片访问结束后释放片选。
-static void photoelectric_w5500_deselect(void)
-{
-    GPIO_writePin(W5500_CS, 1U);
-}
-
-// C2000 的 8 位 SPI 数据需放在发送寄存器高 8 位；同时读取返回字节。
-static uint8_t photoelectric_w5500_spi_transfer(uint8_t data)
-{
-    SPI_writeDataBlockingNonFIFO(mySPI0_BASE, (uint16_t)data << 8U);
-    return (uint8_t)SPI_readDataBlockingNonFIFO(mySPI0_BASE);
-}
-
-// 发送填充字节产生 SPI 时钟，取回一个字节。
-static uint8_t photoelectric_w5500_spi_read(void)
-{
-    return photoelectric_w5500_spi_transfer(0xFFU);
-}
-
-// SPI 写回调只需要发送数据，接收值在此丢弃。
-static void photoelectric_w5500_spi_write(uint8_t data)
-{
-    (void)photoelectric_w5500_spi_transfer(data);
-}
-
-// 将 WIZnet 的连续读请求转换为逐字节 SPI 传输。
-static void photoelectric_w5500_spi_read_burst(uint8_t *buffer,
-                                                uint16_t length)
-{
-    uint16_t index;
-
-    for (index = 0U; index < length; index++)
-    {
-        buffer[index] = photoelectric_w5500_spi_read();
-    }
-}
-
-// 将 WIZnet 的连续写请求转换为逐字节 SPI 传输。
-static void photoelectric_w5500_spi_write_burst(uint8_t *buffer,
-                                                 uint16_t length)
-{
-    uint16_t index;
-
-    for (index = 0U; index < length; index++)
-    {
-        photoelectric_w5500_spi_write(buffer[index]);
-    }
-}
-
-// 硬件复位、注册 SPI 回调、分配 Socket 缓冲区并写入静态网络参数。
+// TCP 层保留诊断变量；硬件访问集中到 w5500_port.c。
 int photoelectric_tcp_server_init(void)
 {
-    // 两行分别配置 TX/RX 容量，单位 KB；当前各 16 KB 全部分给 Socket 0。
-    uint8_t socket_buffer[2][8] = {
-        {16U, 0U, 0U, 0U, 0U, 0U, 0U, 0U},
-        {16U, 0U, 0U, 0U, 0U, 0U, 0U, 0U}
-    };
-    wiz_NetInfo network = {
-        .mac = {0x00U, 0x08U, 0xDCU, 0x11U, 0x22U, 0x33U},
-        .ip = {192U, 168U, 1U, 60U},
-        .sn = {255U, 255U, 255U, 0U},
-        .gw = {192U, 168U, 1U, 1U}
-    };
-
-    // 拉低复位后等待芯片启动，再访问寄存器。
-    GPIO_writePin(W5500_RST, 0U);
-    DEVICE_DELAY_US(100000U);
-    GPIO_writePin(W5500_RST, 1U);
-    DEVICE_DELAY_US(500000U);
-
-    // 库通过这些回调操作实际的 GPIO 和 SPI 外设。
-    reg_wizchip_cs_cbfunc(photoelectric_w5500_select,
-                          photoelectric_w5500_deselect);
-    reg_wizchip_spi_cbfunc(photoelectric_w5500_spi_read,
-                           photoelectric_w5500_spi_write);
-    reg_wizchip_spiburst_cbfunc(photoelectric_w5500_spi_read_burst,
-                                photoelectric_w5500_spi_write_burst);
-
-    if (ctlwizchip(CW_INIT_WIZCHIP, socket_buffer) != 0)
-    {
-        g_photoelectric_network_init_result = -1;
-        return -1;
-    }
-
-    // 版本寄存器不是 0x04 时，SPI 通信或芯片状态不符合 W5500 预期。
-    g_photoelectric_w5500_version = getVERSIONR();
-    if (g_photoelectric_w5500_version != 0x04U)
-    {
-        g_photoelectric_network_init_result = -2;
-        return -2;
-    }
-
-    g_photoelectric_network_init_result =
-        ctlnetwork(CN_SET_NETINFO, &network);
-    return g_photoelectric_network_init_result;
+    g_photoelectric_network_init_result = w5500_port_init(
+        PHOTOELECTRIC_TCP_SOCKET, &g_photoelectric_w5500_version);
+    return (int)g_photoelectric_network_init_result;
 }
 
 // 每轮推进连接、命令接收和状态帧发送；返回 1 交给主循环复位编码器。

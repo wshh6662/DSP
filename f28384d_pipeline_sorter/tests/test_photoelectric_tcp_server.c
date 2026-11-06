@@ -1,6 +1,7 @@
 #include "photoelectric_tcp_server.h"
 #include "photoelectric_tcp_payload.h"
 #include "camera_result.h"
+#include "w5500_port.h"
 
 #include "board.h"
 #include "driverlib.h"
@@ -34,6 +35,13 @@ static uint16_t stub_received_data_length = 0U;
 static uint16_t stub_received_data_offset = 0U;
 static uint16_t stub_recv_calls = 0U;
 static wiz_NetInfo stub_network;
+static uint16_t spi_last_write;
+static void (*cs_select)(void);
+static void (*cs_deselect)(void);
+static uint8_t (*spi_read)(void);
+static void (*spi_write)(uint8_t);
+static void (*spi_read_burst)(uint8_t *, uint16_t);
+static void (*spi_write_burst)(uint8_t *, uint16_t);
 
 static void queue_received_text(const char *text)
 {
@@ -57,7 +65,7 @@ void GPIO_writePin(uint32_t pin, uint32_t value)
 void SPI_writeDataBlockingNonFIFO(uint32_t base, uint16_t data)
 {
     assert(base == mySPI0_BASE);
-    (void)data;
+    spi_last_write = data;
 }
 
 uint16_t SPI_readDataBlockingNonFIFO(uint32_t base)
@@ -71,6 +79,8 @@ void reg_wizchip_cs_cbfunc(void (*select_callback)(void),
 {
     assert(select_callback != 0);
     assert(deselect_callback != 0);
+    cs_select = select_callback;
+    cs_deselect = deselect_callback;
 }
 
 void reg_wizchip_spi_cbfunc(uint8_t (*read_callback)(void),
@@ -78,6 +88,8 @@ void reg_wizchip_spi_cbfunc(uint8_t (*read_callback)(void),
 {
     assert(read_callback != 0);
     assert(write_callback != 0);
+    spi_read = read_callback;
+    spi_write = write_callback;
 }
 
 void reg_wizchip_spiburst_cbfunc(void (*read_callback)(uint8_t *, uint16_t),
@@ -85,6 +97,8 @@ void reg_wizchip_spiburst_cbfunc(void (*read_callback)(uint8_t *, uint16_t),
 {
     assert(read_callback != 0);
     assert(write_callback != 0);
+    spi_read_burst = read_callback;
+    spi_write_burst = write_callback;
 }
 
 int8_t ctlwizchip(uint8_t control, void *argument)
@@ -236,7 +250,18 @@ int main(void)
 {
     uint16_t index;
     uint16_t sent_length_before;
+    uint16_t version = 0U;
+    uint8_t burst[2] = {0x12U, 0xA5U};
     photoelectric_octet_t probe[PHOTOELECTRIC_TCP_PAYLOAD_CAPACITY];
+
+    assert(w5500_port_init(PHOTOELECTRIC_TCP_SOCKET, &version) == 0);
+    assert(version == 4U);
+    cs_select(); cs_deselect();
+    spi_write(0xA5U); assert(spi_last_write == 0xA500U);
+    assert(spi_read() == 0x5AU && spi_last_write == 0xFF00U);
+    spi_write_burst(burst, 2U); assert(spi_last_write == 0xA500U);
+    spi_read_burst(burst, 2U);
+    assert(burst[0] == 0x5AU && burst[1] == 0x5AU);
 
     // W5500 发送缓冲区必须容纳完整遥测帧。
     assert(PHOTOELECTRIC_TCP_PAYLOAD_CAPACITY >= FRAME_MEASURED_LENGTH);

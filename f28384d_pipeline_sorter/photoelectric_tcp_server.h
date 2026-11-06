@@ -2,15 +2,13 @@
 #define PHOTOELECTRIC_TCP_SERVER_H
 
 #include <stdint.h>
+#include "app_config.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // 主循环约 1 ms 轮询一次，1000 次对应约 1 秒的遥测发送间隔。
-#define PHOTOELECTRIC_TCP_SOCKET             0U
-#define PHOTOELECTRIC_TCP_PORT               2000U
-#define PHOTOELECTRIC_TCP_SEND_PERIOD_TICKS  1000U
 
 // CCS Watch 诊断变量：socket状态、网络初始化和累计发送帧数。
 extern volatile uint8_t g_photoelectric_socket_status;

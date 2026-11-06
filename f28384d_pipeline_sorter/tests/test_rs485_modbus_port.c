@@ -6,6 +6,7 @@
 #include "driverlib.h"
 #include "device.h"
 #include "modbus_rtu_server.h"
+#include "modbus_tcp_server.h"
 #include "rs485_modbus_port.h"
 
 static uint32_t configured_pins[3];

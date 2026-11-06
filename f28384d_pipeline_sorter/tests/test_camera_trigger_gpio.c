@@ -62,8 +62,7 @@ static void test_k0_starts_off_and_pulses_at_115_degrees(void)
     assert(g_camera_trigger_output_active == 1U);
 
     assert(g_camera_trigger_count == 1U);
-    assert(CAMERA_TRIGGER_PULSE_TICKS == 10U);
-    for (tick = 0U; tick < CAMERA_TRIGGER_PULSE_TICKS - 1U; tick++)
+    for (tick = 0U; tick < 4U; tick++)
     {
         camera_trigger_tick_1ms();
         assert(g_camera_trigger_output_active == 1U);

@@ -15,128 +15,23 @@
 #include "c2000ware_libraries.h"
 #include "camera_trigger.h"
 #include "camera_result.h"
-#include "modbus_tcp_server.h"
+#include "camera_result_output.h"
+#include "modbus_core.h"
 #include "photoelectric_sensor.h"
 #include "photoelectric_tcp_server.h"
 #include "rs485_modbus_port.h"
 #include "turntable_angle.h"
 #include "turntable_speed.h"
 
-#define NETWORK_RETRY_TICKS    1000U // 约 1 ms 一轮，1000 轮后重试网络初始化。
-
-#define K3_TEST_PHASE_TICKS 1000U
-
-volatile uint16_t g_k3_cycle_test_enable = 1U; // 运行自动循环；Watch改0停止，改1重新启动。
-volatile uint16_t g_k3_cycle_test_active = 0U; // 1表示K3导通，不表示GPIO电平。
-
-static void k3_cycle_test_init(void)
+/* K3 自动循环测试已移除；保留上电关闭，避免端子悬空误动作。 */
+static void unused_output_init(void)
 {
-    // K3=GPIO3，输出COM0接+24V；沿用K0/K1/K4的低有效源型驱动。
-    // 关闭是开路，不主动输出0V；先断开负载核对实际极性。
-    GPIO_setPinConfig(GPIO_3_GPIO3);
-    GPIO_writePin(3U, 1U);
-    GPIO_setPadConfig(3U, GPIO_PIN_TYPE_OD);
-    GPIO_setDirectionMode(3U, GPIO_DIR_MODE_OUT);
+    GPIO_setPinConfig(APP_UNUSED_K3_PIN_CONFIG);
+    GPIO_writePin(APP_UNUSED_K3_GPIO, APP_OUTPUT_OFF_LEVEL);
+    GPIO_setPadConfig(APP_UNUSED_K3_GPIO, GPIO_PIN_TYPE_OD);
+    GPIO_setDirectionMode(APP_UNUSED_K3_GPIO, GPIO_DIR_MODE_OUT);
 }
 
-static void k3_cycle_test_poll(void)
-{
-    static uint16_t running = 0U;
-    static uint32_t phase_start_tick = 0U;
-    uint32_t now = turntable_speed_get_tick_count();
-
-    if (g_k3_cycle_test_enable != 1U)
-    {
-        if (running != 0U)
-        {
-            GPIO_writePin(3U, 1U);
-        }
-        running = 0U;
-        g_k3_cycle_test_active = 0U;
-        return;
-    }
-    if (running == 0U)
-    {
-        running = 1U;
-        phase_start_tick = now;
-        g_k3_cycle_test_active = 1U;
-        GPIO_writePin(3U, 0U);
-    }
-    else if ((uint32_t)(now - phase_start_tick) >= K3_TEST_PHASE_TICKS)
-    {
-        // 每阶段至少1秒；轮询阻塞后只切换一次，不追赶历史切换。
-        phase_start_tick = now;
-        if (g_k3_cycle_test_active == 0U)
-        {
-            // 关闭阶段结束：GPIO3拉低，K3导通输出高电平。
-            g_k3_cycle_test_active = 1U;
-            GPIO_writePin(3U, 0U);
-        }
-        else
-        {
-            // 导通阶段结束：GPIO3置高，K3关闭，不主动输出0 V。
-            g_k3_cycle_test_active = 0U;
-            GPIO_writePin(3U, 1U);
-        }
-    }
-}
-
-#define CAMERA_BUZZER_DURATION_TICKS 500U
-
-volatile uint16_t g_camera_buzzer_active = 0U;
-
-static void camera_result_output_init(void)
-{
-    // K1/K4隔离源型输出：GPIO低导通，高关闭。先锁存关闭值再使能输出。
-    GPIO_setPinConfig(GPIO_1_GPIO1);
-    GPIO_setPinConfig(GPIO_4_GPIO4);
-    GPIO_writePin(1U, 1U);
-    GPIO_writePin(4U, 1U);
-    GPIO_setPadConfig(1U, GPIO_PIN_TYPE_OD);
-    GPIO_setPadConfig(4U, GPIO_PIN_TYPE_OD);
-    GPIO_setDirectionMode(1U, GPIO_DIR_MODE_OUT);
-    GPIO_setDirectionMode(4U, GPIO_DIR_MODE_OUT);
-}
-
-static void camera_result_output_poll(void)
-{
-    static uint32_t applied_result_count = 0U;
-    static uint32_t applied_bad_count = 0U;
-    static uint32_t buzzer_start_tick = 0U;
-    uint32_t result_count = g_camera_inspection_result_count;
-    uint32_t bad_count = g_camera_inspection_bad_count;
-    uint32_t now = turntable_speed_get_tick_count();
-    uint16_t result = g_camera_inspection_result;
-
-    // 每条新不良重新计时；同批次后续良品不能取消蜂鸣器脉冲。
-    if (bad_count != applied_bad_count)
-    {
-        applied_bad_count = bad_count;
-        buzzer_start_tick = now;
-        g_camera_buzzer_active = 1U;
-        GPIO_writePin(1U, 0U); // K1送+24V：蜂鸣器响。
-    }
-    // 无符号减法兼容时基回绕；即使无新报文也检查关闭期限。
-    if ((g_camera_buzzer_active != 0U) &&
-        ((uint32_t)(now - buzzer_start_tick) >= CAMERA_BUZZER_DURATION_TICKS))
-    {
-        GPIO_writePin(1U, 1U); // K1开路：须验证设备输入能可靠识别为静音。
-        g_camera_buzzer_active = 0U;
-    }
-    if (result_count != applied_result_count)
-    {
-        applied_result_count = result_count;
-        if (result == CAMERA_INSPECTION_GOOD)
-        {
-            GPIO_writePin(4U, 0U); // K4送+24V：目标为绿灯。
-        }
-        else if (result == CAMERA_INSPECTION_BAD)
-        {
-            GPIO_writePin(4U, 1U); // K4开路：目标为红灯，须验证设备下拉。
-        }
-    }
-    // 最近结果保持到下一条有效帧；TCP重连只清解析半帧，不改变当前输出。
-}
 
 void main(void)
 {
@@ -159,7 +54,7 @@ void main(void)
 
     // 清空 HMI 使用的保持寄存器和线圈。该存储区位于专用 RAM 段，
     // 不能依赖 C 运行时自动清零。
-    ModbusTcp_ResetStorage();
+    ModbusCore_ResetStorage();
 
     // 上层板 RS485 接口：SCIB GPIO54/55，GPIO133 控制方向，115200 8N1。
     rs485_modbus_port_init();
@@ -171,7 +66,7 @@ void main(void)
     camera_trigger_init();
     camera_result_init();
     camera_result_output_init();
-    k3_cycle_test_init();
+    unused_output_init();
 
     // 建立当前角度的零点。
     turntable_angle_init();
@@ -229,7 +124,6 @@ void main(void)
 
         // 本轮TCP接收完成后应用最新相机结果；不改变K0拍照输出。
         camera_result_output_poll();
-        k3_cycle_test_poll();
 
         // 1 ms 轮询可及时清空 16 字节 SCI FIFO；测量精度仍由 Timer0 中断保证。
         DEVICE_DELAY_US(1000U);

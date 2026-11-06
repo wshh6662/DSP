@@ -12,6 +12,7 @@ New-Item -ItemType Directory -Force $output_directory | Out-Null
     (Join-Path $PSScriptRoot 'test_photoelectric_tcp_server.c') `
     (Join-Path $project_root 'camera_result.c') `
     (Join-Path $project_root 'photoelectric_tcp_server.c') `
+    (Join-Path $project_root 'w5500_port.c') `
     (Join-Path $project_root 'photoelectric_tcp_payload.c') `
     -o $test_program
 

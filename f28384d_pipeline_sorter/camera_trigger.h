@@ -7,33 +7,9 @@
 #define CAMERA_TRIGGER_H
 
 #include <stdint.h>
+#include "app_config.h"
 
-// PCB3: K0 = GPIO0，OCOM0 接 +24 V；GPIO0 低电平时光耦导通，K0 输出 +24 V。
-#ifndef CAMERA_TRIGGER_OUTPUT_ENABLED
-#define CAMERA_TRIGGER_OUTPUT_ENABLED 1U
-#endif
-
-#if CAMERA_TRIGGER_OUTPUT_ENABLED
-#ifndef CAMERA_TRIGGER_OUTPUT_GPIO
-#define CAMERA_TRIGGER_OUTPUT_GPIO 0U
-#endif
-#ifndef CAMERA_TRIGGER_OUTPUT_PIN_CONFIG
-#define CAMERA_TRIGGER_OUTPUT_PIN_CONFIG GPIO_0_GPIO0
-#endif
-#endif
-
-#define CAMERA_TRIGGER_COUNTS_PER_REVOLUTION 10000U
-// eQEP3 已交换A/B，正常生产计数递增；倒退仍抵消前进量。
-#ifndef CAMERA_TRIGGER_FORWARD_DIRECTION
-#define CAMERA_TRIGGER_FORWARD_DIRECTION    1L
-#endif
-#if (CAMERA_TRIGGER_FORWARD_DIRECTION != 1L) && (CAMERA_TRIGGER_FORWARD_DIRECTION != -1L)
-#error CAMERA_TRIGGER_FORWARD_DIRECTION must be 1 or -1
-#endif
-// 相机位于光电上方：默认在确认入瓶的同一1 ms中断触发；现场可用Watch标定偏移。
-#define CAMERA_TRIGGER_DISTANCE_COUNTS      0U
-#define CAMERA_TRIGGER_PULSE_TICKS           10U
-#define CAMERA_TRIGGER_MAX_PENDING           8U
+// 板卡、脉宽和触发参数统一在 app_config.h 配置。
 
 extern volatile uint32_t g_camera_trigger_count;          // 已到达拍照位置的瓶子数量
 extern volatile uint32_t g_camera_trigger_overflow_count; // 队列满时丢弃的入瓶事件

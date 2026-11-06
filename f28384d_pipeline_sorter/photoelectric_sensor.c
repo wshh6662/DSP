@@ -17,8 +17,6 @@ volatile uint32_t g_photoelectric_blocked_ms = 0U;        // 上一瓶完整遮�
 volatile int32_t g_photoelectric_speed_rpm_x100 = 0;      // 单瓶宽度估算转速，0.01 rpm
 
 // v=35 mm / 遮挡秒数，rpm=v*60/(2*pi*120 mm)；278521/t_ms 为 rpm*100。
-#define PHOTOELECTRIC_RPM_X100_MS_NUMERATOR  278521U
-#define PHOTOELECTRIC_SPEED_STALE_MS         2000U
 
 static uint16_t photoelectric_previous_raw_level = 1U; // 上一次采样的 GPIO26 电平
 static uint16_t photoelectric_measurement_started = 0U;
