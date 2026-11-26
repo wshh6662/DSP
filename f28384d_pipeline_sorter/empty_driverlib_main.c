@@ -22,6 +22,9 @@
 #include "rs485_modbus_port.h"
 #include "turntable_angle.h"
 #include "turntable_speed.h"
+#if APP_RS485_WEIGHING_TEST
+#include "weighing/slp333d.h"
+#endif
 
 /* K3 自动循环测试已移除；保留上电关闭，避免端子悬空误动作。 */
 static void unused_output_init(void)
@@ -56,8 +59,10 @@ void main(void)
     // 不能依赖 C 运行时自动清零。
     ModbusCore_ResetStorage();
 
+#if !APP_RS485_WEIGHING_TEST
     // 上层板 RS485 接口：SCIB GPIO54/55，GPIO133 控制方向，115200 8N1。
     rs485_modbus_port_init();
+#endif
 
     // IN0 对应 GPIO26。NPN 常开传感器检测到物体时输入为低电平。
     photoelectric_sensor_init();
@@ -78,6 +83,10 @@ void main(void)
     EINT;
     ERTM;
 
+#if APP_RS485_WEIGHING_TEST
+    slp333d_init(turntable_speed_get_tick_count());
+#endif
+
     // W5500 使用 192.168.1.60:2000；初始化失败时主循环每约 1 秒重试。
     network_ready = photoelectric_tcp_server_init();
 
@@ -90,6 +99,9 @@ void main(void)
                                           &optical_speed_snapshot,
                                           &bottle_count_snapshot);
 
+#if APP_RS485_WEIGHING_TEST
+        slp333d_poll(turntable_speed_get_tick_count());
+#else
         // 显示器通过 Modbus RTU 读取寄存器。4x-5/4x-6 发布累计进入数量的
         // 低 16 位和高 16 位；其余地址继续使用原有通用寄存器映射。
         rs485_modbus_port_poll(bottle_count_snapshot);
@@ -98,6 +110,7 @@ void main(void)
             // 0x-83“计数清零”在 Timer0 中断内执行，安全更新 32 位累计值。
             photoelectric_sensor_request_count_reset();
         }
+#endif
 
         if (network_ready == 0)
         {

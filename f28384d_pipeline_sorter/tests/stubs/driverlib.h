@@ -29,6 +29,10 @@
 #define SCI_RXSTATUS_FRAMING         0x0010U
 #define SCI_RXSTATUS_BREAK           0x0020U
 #define SCI_RXSTATUS_ERROR           0x0080U
+#define SCI_O_CTL2                  0x0004U
+#define SCI_CTL2_TXEMPTY             0x0040U
+volatile uint16_t *test_hwregh(uint32_t address);
+#define HWREGH(address) (*test_hwregh(address))
 
 // CPU Timer0（F2838x：CPUTIMER0_BASE = 0x00000C00，PIE 1.7 = INT_TIMER0）
 #define CPUTIMER0_BASE               0x00000C00U

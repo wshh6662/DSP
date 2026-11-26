@@ -87,6 +87,9 @@
 #endif
 
 /* RS485：8N1，SCIB GPIO54/55；方向引脚；空闲轮询帧间隔；HMI 命令线圈为零基地址。 */
+#ifndef APP_RS485_WEIGHING_TEST
+#define APP_RS485_WEIGHING_TEST 1U /* 0：保留原 HMI；1：独占 SCIB 只读称重器，切换前先断开 HMI 的 A/B。 */
+#endif
 #ifndef RS485_MODBUS_BAUD_RATE
 #define RS485_MODBUS_BAUD_RATE 115200U /* RS485 串口波特率；必须与 HMI / 上位机一致。 */
 #endif
